@@ -1,0 +1,129 @@
+# =============================================================================
+# TUTORIAL: Spring Boot application.yml
+# =============================================================================
+# The main configuration file for the application.
+# Spring Boot reads it at startup and uses values to wire up beans and settings.
+#
+# YAML HIERARCHY:
+#   Nested keys represent dotted property paths:
+#     spring:
+#       datasource:
+#         url: ...
+#   Equivalent to: spring.datasource.url=...
+#
+# ENVIRONMENT VARIABLE SUBSTITUTION: ${VAR_NAME:default}
+#   ${DB_URL:jdbc:...} means:
+#   "Use the DB_URL environment variable if set; otherwise use the default."
+#   This pattern is fundamental to 12-Factor App configuration:
+#   - Defaults let you run locally without setting any env vars
+#   - Env vars let you configure production without changing code
+#   - Secrets (JWT_SECRET, passwords) MUST come from env vars — never hardcode
+#
+# PROFILES:
+#   This base file is always loaded.
+#   application-dev.yml  is additionally loaded when: SPRING_PROFILES_ACTIVE=dev
+#   application-prod.yml is additionally loaded when: SPRING_PROFILES_ACTIVE=prod
+#   Profile-specific values override base values (prod sets show-sql: false, etc.)
+# =============================================================================
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/financedb}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:postgres}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      # "validate" — Hibernate checks that the DB schema matches entity classes.
+      # It makes NO changes to the schema — Flyway is responsible for that.
+      # NEVER use "create-drop" in production — it deletes all data on restart!
+      # Other options: "none" (no check), "update" (dangerous — avoid in prod)
+      ddl-auto: validate
+    show-sql: false       # overridden to true in application-dev.yml
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true  # pretty-prints SQL when show-sql is enabled
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # baseline-on-migrate: true allows Flyway to run on a DB that already has tables
+    # (useful when adding Flyway to an existing project)
+    baseline-on-migrate: true
+
+  cache:
+    type: caffeine
+    # Cache names must match the value="" in @Cacheable/@CacheEvict annotations
+    cache-names: monthlySummary,transactions,budgets
+
+server:
+  port: 8080
+  error:
+    include-message: always         # include exception message in error responses
+    include-binding-errors: always  # include validation errors in error responses
+
+# =============================================================================
+# Actuator — health checks and metrics endpoints
+# Needed by Railway/Render/Kubernetes to know if the app is alive and ready.
+# GET /actuator/health → {"status":"UP"}
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics   # expose only these (not all — security)
+  endpoint:
+    health:
+      # "when-authorized" = show full detail only for authenticated admin users
+      # "never" in prod (overridden in application-prod.yml)
+      # "always" in dev (overridden in application-dev.yml)
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true   # exposes info.app.* values in /actuator/info
+
+# Appears in GET /actuator/info
+info:
+  app:
+    name: Finance Tracker API
+    version: 1.0.0
+
+# =============================================================================
+# Custom app properties — read with @Value in our beans
+# =============================================================================
+app:
+  jwt:
+    # The secret key used to sign and verify JWT access tokens.
+    # MUST be at least 32 characters for HMAC-SHA256.
+    # MUST be changed in production via the JWT_SECRET environment variable.
+    secret: ${JWT_SECRET:3cfa76ef14937c1c0ea519f8fc057a80fcd04a7420f8e8bcd0a7567c272e007b}
+
+    # Access tokens expire quickly — stolen tokens become useless in 15 min.
+    access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}       # 15 minutes
+
+    # Refresh tokens last 30 days. Stored in DB so they can be revoked.
+    refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:2592000000} # 30 days
+
+  rate-limit:
+    # Max login/register attempts per IP per minute.
+    # Override with RATE_LIMIT_AUTH env var (e.g. set to 1000 in tests).
+    auth-requests-per-minute: ${RATE_LIMIT_AUTH:10}
+
+# =============================================================================
+# Swagger UI — interactive API documentation
+# Swagger UI:   http://localhost:8080/swagger-ui.html
+# OpenAPI JSON: http://localhost:8080/v3/api-docs
+# =============================================================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method   # group endpoints by HTTP method (GET, POST, etc.)
+
+logging:
+  level:
+    com.financetracker: INFO
+    com.financetracker.aop: DEBUG  # AOP timing logs visible at DEBUG level

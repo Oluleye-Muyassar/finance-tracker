@@ -1,0 +1,84 @@
+# =============================================================================
+# TUTORIAL: Docker Compose
+# =============================================================================
+# Compose defines and runs multi-container applications with one command:
+#   docker-compose up --build
+#
+# Without Compose you'd need to:
+#   docker network create finance-net
+#   docker run --network finance-net -e POSTGRES_DB=... postgres
+#   docker build -t finance-app .
+#   docker run --network finance-net -e DB_URL=... finance-app
+#
+# NETWORKING:
+#   Compose creates a shared network for all services automatically.
+#   Services can reach each other by SERVICE NAME as the hostname:
+#   The app connects to "db:5432" — "db" resolves to the postgres container's IP.
+#   Never use "localhost" in Docker Compose — that refers to the container itself.
+#
+# HEALTHCHECK + depends_on:
+#   The app waits until PostgreSQL passes its health check before starting.
+#   Without this, the app might start before Postgres is ready → Flyway fails.
+#   pg_isready checks if PostgreSQL is accepting connections.
+# =============================================================================
+
+version: '3.9'
+
+services:
+
+  # ── PostgreSQL database ───────────────────────────────────────────────────
+  db:
+    image: postgres:15-alpine     # official image, alpine = smaller (~80MB)
+    container_name: finance-db
+    environment:
+      POSTGRES_DB:       financedb
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      # HOST_PORT:CONTAINER_PORT
+      # Expose port so you can connect with psql or a DB GUI locally
+      - "5432:5432"
+    volumes:
+      # Named volume: persists data between restarts.
+      # Without this, every "docker-compose down" wipes your database.
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready: PostgreSQL utility that checks if DB is accepting connections
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s    # check every 10 seconds
+      timeout:  5s     # fail if check takes longer than 5 seconds
+      retries:  5      # mark unhealthy after 5 consecutive failures
+
+  # ── Spring Boot application ───────────────────────────────────────────────
+  app:
+    build: .                       # build image from Dockerfile in current directory
+    container_name: finance-app
+    depends_on:
+      db:
+        condition: service_healthy # wait until DB passes healthcheck
+    environment:
+      SPRING_PROFILES_ACTIVE: prod  # loads application-prod.yml for production settings
+      DB_URL:  jdbc:postgresql://db:5432/financedb  # "db" = service name above
+      DB_USER: postgres
+      DB_PASS: postgres
+      # IMPORTANT: change this before deploying to production!
+      # Generate with: openssl rand -hex 32
+      JWT_SECRET:                    change-this-to-a-random-32-char-secret-in-production
+      JWT_ACCESS_EXPIRATION_MS:      900000     # 15 minutes
+      JWT_REFRESH_EXPIRATION_MS:     2592000000 # 30 days
+      RATE_LIMIT_AUTH:               10         # 10 auth requests per minute per IP
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    # Restart automatically if the app crashes.
+    # Does NOT restart if you explicitly run: docker-compose stop
+
+# =============================================================================
+# Named volumes — managed by Docker, persist between container restarts.
+# Location on host: /var/lib/docker/volumes/finance-tracker_pgdata/
+#
+# To DELETE all data (dangerous!):
+#   docker-compose down -v
+# =============================================================================
+volumes:
+  pgdata:

@@ -1,0 +1,38 @@
+# =============================================================================
+# TUTORIAL: Development Profile
+# =============================================================================
+# This file is loaded IN ADDITION to application.yml when:
+#   SPRING_PROFILES_ACTIVE=dev
+#
+# Values here OVERRIDE the base application.yml.
+# Purpose: developer-friendly settings that would be noisy or insecure in prod.
+#
+# Activate in IntelliJ:
+#   Run → Edit Configurations → Environment variables → SPRING_PROFILES_ACTIVE=dev
+#
+# Activate from command line:
+#   java -jar app.jar --spring.profiles.active=dev
+#   or: SPRING_PROFILES_ACTIVE=dev java -jar app.jar
+# =============================================================================
+
+spring:
+  jpa:
+    # Print every SQL Hibernate generates — invaluable for debugging queries
+    # and understanding what your JPQL translates to.
+    show-sql: true
+
+management:
+  endpoint:
+    health:
+      # Show full health details locally — DB status, disk space, etc.
+      # Never expose this in production (overridden in application-prod.yml).
+      show-details: always
+
+logging:
+  level:
+    # Verbose logging in development — see every log statement
+    com.financetracker: DEBUG
+    # See what Spring Security is doing — useful for debugging auth issues
+    org.springframework.security: DEBUG
+    # See the formatted SQL (requires show-sql: true above)
+    org.hibernate.SQL: DEBUG

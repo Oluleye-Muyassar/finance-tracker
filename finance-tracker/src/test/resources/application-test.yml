@@ -1,0 +1,49 @@
+# =============================================================================
+# TUTORIAL: Test Profile Configuration
+# =============================================================================
+# Loaded when @ActiveProfiles("test") is on a test class.
+# Spring Boot loads application.yml FIRST, then this file overrides specific values.
+#
+# KEY OVERRIDES FOR TESTING:
+#
+# JWT secret:
+#   Tests generate real JWTs (integration tests make real HTTP calls with real tokens).
+#   We use a predictable secret so tests are reproducible.
+#   Short and memorable is fine — this secret never leaves the test environment.
+#
+# Token expiry:
+#   1 hour access token in tests → tokens don't expire mid-test run.
+#   If we used 15 minutes, a slow CI run might have tokens expire.
+#
+# Rate limit = 1000:
+#   Integration tests register many users and make many auth calls.
+#   Without disabling the rate limit, tests would get 429 errors.
+#   Setting it high (not 0, to avoid divide-by-zero) effectively disables it.
+#
+# Cache TTL = 60s (shorter than prod's 5 min):
+#   Tests run quickly; shorter TTL means cached values expire before unrelated
+#   tests can be affected by stale data from earlier tests.
+#
+# Datasource URL:
+#   NOT set here — @DynamicPropertySource in the integration test injects
+#   the Testcontainers JDBC URL at runtime, after the container starts.
+# =============================================================================
+
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    show-sql: true    # helpful for debugging failing integration tests
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=100,expireAfterWrite=60s
+
+app:
+  jwt:
+    secret: test-secret-key-that-is-long-enough-for-hmac-sha-256-algorithm-x
+    access-token-expiration-ms: 3600000    # 1 hour — tokens don't expire mid-test
+    refresh-token-expiration-ms: 86400000  # 1 day
+  rate-limit:
+    auth-requests-per-minute: 1000         # effectively disabled in tests

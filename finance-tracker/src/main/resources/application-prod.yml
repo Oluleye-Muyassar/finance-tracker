@@ -1,0 +1,38 @@
+# =============================================================================
+# TUTORIAL: Production Profile
+# =============================================================================
+# This file is loaded IN ADDITION to application.yml when:
+#   SPRING_PROFILES_ACTIVE=prod  (set via environment variable on the server)
+#
+# ALL secrets MUST come from environment variables — never hardcode here.
+# This file is committed to version control — treat it as public.
+#
+# Railway: Settings → Variables → SPRING_PROFILES_ACTIVE=prod
+# Render:  Environment → SPRING_PROFILES_ACTIVE=prod
+# EC2:     export SPRING_PROFILES_ACTIVE=prod before running the JAR
+# =============================================================================
+
+spring:
+  jpa:
+    # Never echo SQL in production:
+    # 1. Performance: SQL printing adds overhead on every query
+    # 2. Security: SQL logs can expose data values in plain text
+    show-sql: false
+
+management:
+  endpoint:
+    health:
+      # Don't expose DB internals or disk details to public /actuator/health calls.
+      # The endpoint still returns {"status":"UP"/"DOWN"} for load balancer probes.
+      show-details: never
+
+logging:
+  level:
+    # Only WARN and ERROR in production — INFO and DEBUG are too noisy.
+    # LoggingAspect DEBUG messages will be suppressed here.
+    com.financetracker: WARN
+    root: WARN
+  pattern:
+    # Suppress the default plain-text pattern.
+    # logback-spring.xml switches to JSON output in the prod profile.
+    console: ""
