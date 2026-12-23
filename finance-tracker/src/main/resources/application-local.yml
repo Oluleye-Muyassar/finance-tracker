@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:55432/finance_tracker
+    username: finance
+    password: finance_local_only
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+app:
+  jwt:
+    secret: local-tutorial-signing-secret-change-before-production-2026
+  metrics:
+    token: local-tutorial-metrics-token

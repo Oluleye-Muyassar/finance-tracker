@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: finance_tracker
+      POSTGRES_USER: finance
+      POSTGRES_PASSWORD: finance_local_only
+    ports: ["55432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance -d finance_tracker"]
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: finance
+      RABBITMQ_DEFAULT_PASS: finance_local_only
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  app:
+    profiles: [app]
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: redis
+      DB_URL: jdbc:postgresql://postgres:5432/finance_tracker
+      DB_USER: finance
+      DB_PASSWORD: finance_local_only
+      JWT_SECRET: ${JWT_SECRET:-local-compose-signing-secret-change-before-production}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: finance
+      RABBITMQ_PASSWORD: finance_local_only
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      rabbitmq: {condition: service_healthy}
