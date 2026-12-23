@@ -1,0 +1,13 @@
+spring:
+  cache:
+    type: redis
+    redis:
+      time-to-live: 5m
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+management:
+  health:
+    redis:
+      enabled: true

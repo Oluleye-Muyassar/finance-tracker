@@ -1,0 +1,104 @@
+
+
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{"username": "alice", "password": "secure-password-123"}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{"username": "alice", "password": "secure-password-123"}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+POST http://localhost:8080/api/categories
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{"name": "Food"}
+
+> {%
+    client.global.set("categoryId", response.body.id);
+%}
+
+GET http://localhost:8080/api/categories
+Authorization: Bearer {{accessToken}}
+
+POST http://localhost:8080/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "amount": 125.00,
+  "currency": "NGN",
+  "description": "Lunch",
+  "occurredOn": "2026-11-16",
+  "categoryId": "{{categoryId}}"
+}
+
+> {%
+    client.global.set("transactionId", response.body.id);
+%}
+
+GET http://localhost:8080/api/transactions?page=0&size=10&sort=occurredOn,desc
+Authorization: Bearer {{accessToken}}
+
+GET http://localhost:8080/api/transactions?from=2026-11-01&to=2026-11-30&categoryId={{categoryId}}
+Authorization: Bearer {{accessToken}}
+
+GET http://localhost:8080/api/transactions/{{transactionId}}
+Authorization: Bearer {{accessToken}}
+
+GET http://localhost:8080/api/transactions/totals
+Authorization: Bearer {{accessToken}}
+
+POST http://localhost:8080/api/auth/refresh
+Content-Type: application/json
+
+{"refreshToken": "{{refreshToken}}"}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+GET http://localhost:8080/api/transactions
+
+POST http://localhost:8080/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{"amount": 0, "currency": "ngn", "description": "Bad", "occurredOn": "2026-11-16"}
+
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{"username": "bob", "password": "secure-password-123"}
+
+> {%
+    client.global.set("bobToken", response.body.accessToken);
+%}
+
+GET http://localhost:8080/api/transactions/{{transactionId}}
+Authorization: Bearer {{bobToken}}
+
+POST http://localhost:8080/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+  "amount": 10.00,
+  "currency": "NGN",
+  "description": "Sneaky",
+  "occurredOn": "2026-11-16",
+  "categoryId": "{{categoryId}}"
+}
