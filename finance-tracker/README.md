@@ -1,83 +1,75 @@
-# Finance Tracker API — standalone JWT tutorial
+# Finance Tracker
 
-A runnable Spring Boot REST API tutorial. Authentication is API-only: register or login with username/password JSON, receive JWT and refresh tokens, then use the JWT as a bearer token. No frontend or external identity server is required.
+Finance Tracker is a REST API for managing personal financial transactions. Users can register and authenticate, organize transactions by category, review transaction totals, and access their own data through authenticated endpoints.
 
-## New here? Start with these
+## Features
 
-1. `docs/READ-ME-FIRST-plain-english.md` — the friendly guide: what matters, what to skip at first, a study plan with checkpoints, and fixes for common errors.
-2. `requests.http` — run the whole API step by step from IntelliJ (green arrows), including experiments that are meant to fail.
-3. Look for the **IN PLAIN WORDS** box at the top of each main Java class. It is tagged **CORE** (learn first) or **EXTRA** (come back later).
+- Username and password authentication with BCrypt-protected passwords
+- Short-lived JWT access tokens and rotating refresh tokens
+- Owner-scoped categories and transactions
+- Transaction filtering, pagination, sorting, details, and totals by currency
+- PostgreSQL persistence and versioned Flyway database migrations
+- Optional Redis caching
+- RabbitMQ transaction events delivered through a transactional outbox
+- Request validation, rate limiting, service metrics, and secured Actuator endpoints
+- OpenAPI documentation and Swagger UI
 
-## What it teaches
+## Technology
 
-- Java 25, Spring Boot 4.1.1, Spring Security 7.1.1, REST, validation, and package by feature.
-- Local username/password registration and login, BCrypt, HS256 JWTs, issuer/expiration validation, roles, opaque refresh tokens, hashing, rotation, and replay prevention.
-- PostgreSQL, Flyway, JPA, LAZY relationships, JOIN FETCH, Specifications, projections, owner isolation, Caffeine, and optional Redis.
-- RabbitMQ exchanges/queues, confirms, retries, dead letters, transactional outbox, and idempotent consumption.
-- Bucket4j, AOP, Micrometer, Actuator, Prometheus, structured logs, OpenAPI, Docker, Testcontainers, JUnit 5, Mockito, and GitHub Actions.
+- Java 25 and Spring Boot 4.1.1
+- Spring Security, Spring Data JPA, and Hibernate
+- PostgreSQL, Flyway, Redis, and RabbitMQ
+- Micrometer, Prometheus, and Bucket4j
+- Maven, Docker Compose, JUnit 5, Mockito, and Testcontainers
 
-## Run
+## Requirements
 
-Requirements: JDK 25+, Maven 3.9+, and Docker.
+- JDK 25 or later
+- Maven 3.9 or later
+- Docker with Docker Compose
+
+## Run locally
+
+Start the supporting services:
 
 ```bash
 docker compose up -d
+```
+
+Run the API with the local profile:
+
+```bash
 SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
 ```
 
-Infrastructure started by Compose:
+The API is available at `http://localhost:8080`. Swagger UI is available at `http://localhost:8080/swagger-ui/index.html`.
 
-- PostgreSQL: `localhost:55432`
-- Redis: `localhost:6379`
-- RabbitMQ: `localhost:5672`
-- RabbitMQ management: `http://localhost:15672` (`finance` / `finance_local_only`)
+Compose starts PostgreSQL on port `55432`, Redis on `6379`, and RabbitMQ on `5672`. RabbitMQ management is available at `http://localhost:15672` with the local Compose credentials `finance` / `finance_local_only`.
 
-Metrics: with the `local` profile, `curl -H 'Authorization: Bearer local-tutorial-metrics-token' http://localhost:8080/actuator/prometheus`. Elsewhere set `METRICS_TOKEN` (16+ characters); without it only `/actuator/health` is reachable.
+## Configuration
 
-The API runs at `http://localhost:8080`. Swagger is at `http://localhost:8080/swagger-ui/index.html`.
+The application uses environment variables for database, JWT, Redis, RabbitMQ, CORS, and metrics settings. See `src/main/resources/application.yml` and the profile-specific configuration files for supported properties. Do not use local development credentials or signing keys in production.
 
-If an earlier edition created a different schema, reset disposable tutorial data once:
+## API areas
+
+- `/api/auth`: registration, login, and refresh-token operations
+- `/api/categories`: create and list the authenticated user's categories
+- `/api/transactions`: create, list, filter, inspect, and summarize transactions
+- `/actuator`: health and operational metrics, protected according to application configuration
+- `/v3/api-docs`: OpenAPI specification
+
+## Build and tests
+
+Run the test suite:
 
 ```bash
-docker compose down -v
-docker compose up -d
+mvn test
 ```
 
-## First walkthrough
+Build and package the application:
 
-1. `POST /api/auth/register`:
-
-   ```json
-   {"username":"alice","password":"secure-password-123"}
-   ```
-
-2. Copy `accessToken` from the response.
-3. In Swagger select **Authorize** and paste the access token.
-4. Create `POST /api/categories` with `{"name":"Food"}`.
-5. Create `POST /api/transactions` with `{"amount":125.00,"currency":"NGN","description":"Lunch","occurredOn":"2026-10-11","categoryId":"<id>"}`.
-6. Explore list filters, detail, and totals.
-7. Call `POST /api/auth/refresh` with the refresh token. Save the replacement pair; the old refresh token cannot be reused.
-
-## Tutorial chapters
-
-0. `docs/READ-ME-FIRST-plain-english.md` — read this first.
-1. `docs/00-start-here.md` — backend foundations and the complete request flow.
-2. `docs/01-security.md` — username/password, BCrypt, JWT, refresh rotation, and Spring Security.
-3. `docs/02-data.md` — PostgreSQL, Flyway, JPA, queries, and caching.
-4. `docs/03-operations.md` — rate limiting, AOP, metrics, logs, scaling, and deployment.
-5. `docs/04-rabbitmq.md` — messaging and transactional outbox.
-6. `docs/05-testing-docker-ci.md` — JUnit, Mockito, Testcontainers, Docker, and CI.
-7. `docs/06-source-code-walkthrough.md` — responsibility of every source file.
-
-## Code reading order
-
-```text
-auth/AuthController.java → AuthService.java → DatabaseUserDetailsService.java
-auth/AppUser.java → RefreshToken.java → repositories
-security/SecurityConfig.java → OpenApiConfig.java
-transaction/Controller → Service → Repository → entities/DTOs
-messaging/TransactionEventOutbox.java → OutboxRelay.java → consumer
-resources/db/migration/ → tests/
+```bash
+mvn verify
 ```
 
-Run `mvn verify` to compile, test, and package. PostgreSQL integration tests use Testcontainers when Docker is accessible.
+PostgreSQL integration tests use Testcontainers and require Docker to be available.
